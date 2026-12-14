@@ -1,0 +1,5 @@
+﻿cohort,arm,tp,fp,fn,rank_miss,below_threshold,equal_unit_recall
+CosMx,joint,2,234,24784,20577,4207,
+CosMx,balanced,0,79,24786,20476,4310,
+IMC,linked,1559,2529,3639,,,0.397361334781
+IMC,transfer,3275,1675,1923,168,1755,0.600489554454

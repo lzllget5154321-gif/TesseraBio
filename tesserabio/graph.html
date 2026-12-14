@@ -1,0 +1,119 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>TesseraBio · 本地研究查看器</title>
+<style>
+:root{font:15px/1.58 "Segoe UI","Microsoft YaHei",sans-serif;color:#172d38;background:#f7f8f8;--teal:#00675f}
+*{box-sizing:border-box}body{margin:0 auto;padding:0 3vw 22px;max-width:1480px}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:18px 0 15px;border-bottom:1px solid #b8cdca}
+header b{font:700 24px/1.2 Georgia,serif;color:#07554e} header span,.hint{font-size:13px;color:#536871}
+h1{margin:21px 0 6px;font-size:22px;font-weight:650}h2{font-size:16px;margin:0 0 8px}
+p{margin:4px 0 13px}small{font-size:13px;color:#536871}
+nav{justify-content:flex-start;margin:8px 0 15px;background:#e6f1ef;padding:9px 12px;border-left:3px solid var(--teal);gap:9px 18px}
+label{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+button,select,input{font:inherit;accent-color:#006b62}
+input[type=checkbox]{height:16px;width:16px;margin:0}
+input[type=range]{min-width:80px;max-width:250px;flex:1}
+button,select{background:white;border:1px solid #9cb5b2;border-radius:3px;padding:3px 10px;font-size:14px;color:var(--teal);cursor:pointer}
+button:hover,button:focus{background:#d7edeb}
+main{display:grid;grid-template-columns:1fr 1fr;gap:2.3vw}
+section{min-width:0}.pic{width:100%;aspect-ratio:1;display:block;background:#081018;border-radius:2px;touch-action:none}
+#slice,#map{cursor:crosshair}#mesh{cursor:grab}#mesh:active{cursor:grabbing}
+.info{padding:9px 0;font:14px/1.55 ui-monospace,Consolas,"Microsoft YaHei",monospace;min-height:36px;white-space:pre-line}
+footer{margin-top:18px;border-top:1px solid #c6d5d4;padding:12px 0;font-size:13px;color:#536871}
+#status{color:#a44426} #status:empty{display:none}
+@media(min-width:1100px){main{max-width:min(130vh,1230px);margin:0 auto}}
+@media(max-width:740px){main{grid-template-columns:1fr}body{padding:0 4.5vw}h1{font-size:19px}nav{gap:8px 11px}}
+</style></head>
+<body><header><b>TesseraBio</b><span>本地查看器　/　0.6.0　·　科研用途</span></header>
+<p id="status" role="status">正在读取本地数据…</p>
+<h1 id="title"></h1><p id="description" class="hint"></p>
+<nav>
+<label>切片 <select id="section"></select></label>
+<label>显示 <select id="mode"></select></label>
+<label>标记 <select id="feature"></select></label>
+<label><input type="checkbox" id="edges" checked>显示所选邻边</label>
+<button id="first">重选首个细胞</button>
+</nav>
+<main>
+<section><canvas id="map" width="960" height="960" class="pic" aria-label="实测细胞坐标与预测着色"></canvas><p class="hint">单击细胞显示邻居及读值。灰点为缺少邻域读出的细胞。</p></section>
+<section><h2>所选细胞</h2><div class="info" id="detail" aria-live="polite"></div>
+<h2>邻居</h2><div class="line" id="neighbors" style="justify-content:flex-start"></div>
+<p class="hint" id="scope"></p></section>
+</main>
+<footer>此页面展示研究模型分数。不同切片须来自同一坐标框架。模拟输入只能用于检查软件计算。</footer>
+<script type="application/json" id="payload">__TESSERA_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const m=JSON.parse($("payload").textContent);
+async function decompress(s,T) {
+ const b=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const r=new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate"));
+ return new T(await new Response(r).arrayBuffer());
+}
+function failure(e){$("status").textContent="查看器加载失败。请用支持 DecompressionStream 的 Edge 或 Chrome 打开完整文件。"+e.message;console.error(e)}
+
+const A=$("map"),c=A.getContext("2d"),rna=m.kind==="rna",q=m.classes.length;
+let node,comp,ptr,idx,sel=0,display=[],xx,yy;
+function val(i,k,mode){
+ if(mode==="node")return node[i*q+k];
+ return rna?comp[i*q+k]:comp[i]
+}
+function color(v){
+ if(!Number.isFinite(v))return "#8a96a0";
+ const u=Math.sqrt(Math.max(0,Math.min(1,v)));
+ return "rgb("+Math.round(34+217*u*u)+","+Math.round(75+145*u)+","+Math.round(112+65*u-100*u*u)+")";
+}
+function render(){
+ const s=+$("section").value,k=+$("feature").value,mode=$("mode").value;
+ c.fillStyle="#09121a";c.fillRect(0,0,960,960);
+ const x=m.xy.map(p=>p[0]),y=m.xy.map(p=>p[1]),sc=844/Math.max(1,Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y));
+ const x0=(Math.min(...x)+Math.max(...x))/2,y0=(Math.min(...y)+Math.max(...y))/2;
+ xx=x.map(a=>480+(a-x0)*sc);yy=y.map(a=>458+(a-y0)*sc);
+ display=[];for(let i=0;i<x.length;i++)if(m.section[i]===s)display.push(i);
+ if(m.section[sel]!==s)sel=display[0];
+ const near=idx.slice(ptr[sel],ptr[sel+1]);
+ for(const i of display){
+  c.fillStyle=color(val(i,k,mode));c.beginPath();c.arc(xx[i],yy[i],Math.max(2,Math.min(14,264/Math.sqrt(display.length))),0,2*Math.PI);c.fill()
+ }
+ if($("edges").checked)for(const j of near)if(m.section[j]===s){
+  c.beginPath();c.moveTo(xx[sel],yy[sel]);c.lineTo(xx[j],yy[j]);c.strokeStyle="#f7cb7a";c.lineWidth=1.5;c.stroke()
+ }
+ c.beginPath();c.arc(xx[sel],yy[sel],17,0,2*Math.PI);c.strokeStyle="#ffffff";c.lineWidth=2.8;c.stroke();
+ for(let i=0;i<=200;i++){c.fillStyle=color(i/200);c.fillRect(84+i,905,1,15)}
+ c.fillStyle="white";c.font="21px Arial";c.fillText("0",53,920);c.fillText("1",300,920);
+ let scale=[.1,.5,1,5,10,25,50,100,250,500,1000,2000].filter(x=>x*sc<220).pop()||.1;
+ c.fillRect(898-scale*sc,913,scale*sc,5);c.textAlign="right";c.fillText(scale+" µm",898,900);c.textAlign="left";
+ function f(v){return Number.isFinite(v)?v.toFixed(5):"不可评"}
+ const desc=["ID  "+m.keys[sel]+"     x "+x[sel].toFixed(2)+"     y "+y[sel].toFixed(2)+" µm",
+ "30 µm 内纳入 "+near.length+" 个邻居"+(near.length===0?"，邻域弃权":"")," "];
+ for(let h=0;h<q;h++)desc.push(m.classes[h]+"   "+f(node[sel*q+h])+(rna?"   /   "+f(comp[sel*q+h]):""));
+ if(!rna)desc.push("B 细胞邻域份额   "+f(comp[sel]));
+ $("detail").textContent=desc.join("\n");
+ $("neighbors").replaceChildren();
+ for(let j of near.slice(0,48)){
+  let b=document.createElement("button");b.textContent=m.keys[j]+(m.section[j]===s?"":" · 层 "+m.section[j]);
+  b.onclick=()=>{sel=j;$("section").value=String(m.section[sel]);render()};$("neighbors").append(b)
+ }
+ $("scope").textContent=(near.length>48?"列出前 48 个邻居。":"")+(rna?"数值从左到右为节点分数与邻域平均分数。图中只画当前切片内的边。":"每个中心至多六个邻居。B 细胞占比和邻接事件采用各自的冻结阈值。")+" 色阶采用平方根显示，右侧保留原刻度。";
+}
+async function start(){
+ const marker=m.synthetic?"模拟输入　·　":"";
+ $("title").textContent=marker+(rna?"RNA 九类分数":"蛋白图模型")+"　/　"+(m.arm==="coupled"?"共享图层":"独立图层");
+ $("description").textContent=m.keys.length+" 个细胞，"+new Set(m.section).size+" 层　·　"+(m.synthetic?"仅测试软件，不能用作研究结果":"输入来自使用者提供的本地文件");
+ [node,comp,ptr,idx]=await Promise.all([decompress(m.node,Float32Array),decompress(m.composition,Float32Array),decompress(m.ptr,Uint32Array),decompress(m.idx,Uint32Array)]);
+ for(const i of [...new Set(m.section)].sort((a,b)=>a-b))$("section").add(new Option(String(i),String(i)));
+ for(let j=0;j<q;j++)$("feature").add(new Option(m.classes[j],String(j)));
+ $("mode").add(new Option("节点分数","node"));$("mode").add(new Option(rna?"邻域组成":"B 细胞邻域份额","comp"));
+ for(const id of ["section","mode","edges","feature"])$(id).onchange=()=>{$("feature").disabled=!rna&&$("mode").value==="comp";render()};
+ A.onclick=e=>{
+  const box=A.getBoundingClientRect(),x=(e.clientX-box.left)/box.width*960,y=(e.clientY-box.top)/box.height*960;
+  let d=Infinity;for(const i of display){let dd=(xx[i]-x)**2+(yy[i]-y)**2;if(dd<d){d=dd;sel=i}}
+  render()
+ };
+ $("first").onclick=()=>{sel=display[0];render()};render();$("status").textContent="";
+}
+start().catch(failure)
+</script></body></html>

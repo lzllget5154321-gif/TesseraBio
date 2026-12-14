@@ -1,0 +1,119 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>TesseraBio · 本地研究查看器</title>
+<style>
+:root{font:15px/1.58 "Segoe UI","Microsoft YaHei",sans-serif;color:#172d38;background:#f7f8f8;--teal:#00675f}
+*{box-sizing:border-box}body{margin:0 auto;padding:0 3vw 22px;max-width:1480px}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:18px 0 15px;border-bottom:1px solid #b8cdca}
+header b{font:700 24px/1.2 Georgia,serif;color:#07554e} header span,.hint{font-size:13px;color:#536871}
+h1{margin:21px 0 6px;font-size:22px;font-weight:650}h2{font-size:16px;margin:0 0 8px}
+p{margin:4px 0 13px}small{font-size:13px;color:#536871}
+nav{justify-content:flex-start;margin:8px 0 15px;background:#e6f1ef;padding:9px 12px;border-left:3px solid var(--teal);gap:9px 18px}
+label{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+button,select,input{font:inherit;accent-color:#006b62}
+input[type=checkbox]{height:16px;width:16px;margin:0}
+input[type=range]{min-width:80px;max-width:250px;flex:1}
+button,select{background:white;border:1px solid #9cb5b2;border-radius:3px;padding:3px 10px;font-size:14px;color:var(--teal);cursor:pointer}
+button:hover,button:focus{background:#d7edeb}
+main{display:grid;grid-template-columns:1fr 1fr;gap:2.3vw}
+section{min-width:0}.pic{width:100%;aspect-ratio:1;display:block;background:#081018;border-radius:2px;touch-action:none}
+#slice,#map{cursor:crosshair}#mesh{cursor:grab}#mesh:active{cursor:grabbing}
+.info{padding:9px 0;font:14px/1.55 ui-monospace,Consolas,"Microsoft YaHei",monospace;min-height:36px;white-space:pre-line}
+footer{margin-top:18px;border-top:1px solid #c6d5d4;padding:12px 0;font-size:13px;color:#536871}
+#status{color:#a44426} #status:empty{display:none}
+@media(min-width:1100px){main{max-width:min(130vh,1230px);margin:0 auto}}
+@media(max-width:740px){main{grid-template-columns:1fr}body{padding:0 4.5vw}h1{font-size:19px}nav{gap:8px 11px}}
+</style></head>
+<body><header><b>TesseraBio</b><span>本地查看器　/　0.6.0　·　科研用途</span></header>
+<p id="status" role="status">正在读取本地数据…</p>
+<h1 id="title"></h1><p id="description" class="hint"></p>
+<nav>
+<label>切片 <select id="section"></select></label>
+<label>显示 <select id="mode"></select></label>
+<label>标记 <select id="feature"></select></label>
+<label><input type="checkbox" id="edges" checked>显示所选邻边</label>
+<button id="first">重选首个细胞</button>
+</nav>
+<main>
+<section><canvas id="map" width="960" height="960" class="pic" aria-label="实测细胞坐标与预测着色"></canvas><p class="hint">单击细胞显示邻居及读值。灰点为缺少邻域读出的细胞。</p></section>
+<section><h2>所选细胞</h2><div class="info" id="detail" aria-live="polite"></div>
+<h2>邻居</h2><div class="line" id="neighbors" style="justify-content:flex-start"></div>
+<p class="hint" id="scope"></p></section>
+</main>
+<footer>此页面展示研究模型分数。不同切片须来自同一坐标框架。模拟输入只能用于检查软件计算。</footer>
+<script type="application/json" id="payload">{"kind":"protein","arm":"coupled","synthetic":true,"classes":["B 细胞","上皮"],"keys":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144],"xy":[[0.10407218229182336,1.2647853965989355],[-0.4863626599405085,13.214288988944961],[-3.1291675033930972,25.960950723780037],[-1.1722684022882548,36.69292179685223],[-0.18766693127315068,48.898407749827676],[-1.6996556823206517,58.44997894689464],[2.6410257564513326,70.35184334802868],[-3.8718216418834337,81.45244387540428],[-0.9711599799552681,93.80134001626227],[-2.5973165715478883,110.06082347757885],[5.223291373403674,119.26029114569239],[0.5691498594031111,134.08393032174982],[13.624141177945688,0.9488068650279502],[15.537513570619126,13.707506615239922],[12.550109104304623,25.775300872158],[13.791008377350419,36.69554295578798],[8.813710438249498,49.27790527254164],[13.332096224395986,57.70434890186417],[10.876937033375643,71.77015298375247],[12.907962281567073,87.40627762811425],[10.714326775159698,95.12384347196601],[10.376349906372688,107.96352890358402],[8.777803591986515,121.27168617957238],[11.116578474963775,132.3047666722644],[24.53143409949464,-3.40363240885973],[25.371017560648966,13.656197616886454],[24.140357564482457,26.54798736429353],[25.56906656527948,37.05186766848741],[25.382120777023562,47.49651414917229],[24.567947582143987,56.657369626373985],[21.61112782217916,70.48781634356376],[23.89224845491567,81.7387107255655],[26.43389364779265,101.1443890400901],[22.125267996511013,105.21574750119049],[25.09876199272385,120.21223383561251],[24.818392854212757,132.07820962675785],[35.16965872228632,-1.255762163168697],[32.331163766419735,10.858456217159896],[37.10245516707568,21.854757562866933],[37.174798018318974,40.37834536831569],[36.52381696068656,46.272975879997304],[38.19761007418462,59.317033563096054],[37.16098614480438,69.39804539533098],[32.633211629210955,85.80493613171497],[33.28261511701429,95.95451167432888],[37.89631910998124,106.63904303386383],[36.66143459570677,121.81038945434906],[38.1077203217302,134.76495864533632],[46.3950511686338,2.9572924317217915],[46.94165439894869,12.780163123478427],[47.15459299895147,24.13377492586724],[49.34758658209533,37.910500351838046],[47.61275679134342,48.05049847894184],[49.189515122005105,62.709888592260164],[44.68186104610514,74.60429642450717],[44.20662779069969,83.62911821117439],[46.5380798642774,96.1705769977062],[46.51825742379753,104.351775930722],[49.150705901868484,120.63890037244876],[48.22943570757428,134.35279442915822],[59.511239252215745,0.9452681447367023],[63.2704858684776,15.469176824350354],[58.522958023172244,22.456311300169375],[63.88451232671337,33.995729364792574],[58.94396610539169,47.801926679642555],[55.257720892058224,60.93790093558738],[58.87367828101215,71.65946456690901],[61.42070261049954,85.36345495727977],[61.07147439261467,97.39947155587734],[62.15110627248311,106.3481446926042],[61.26060024850821,119.89807547305828],[57.75026297531355,130.9897436824364],[71.99096895643761,-2.0431728015225517],[72.01637517392473,10.146990698156232],[72.56022550223274,27.022840850339744],[71.52799135747917,31.87257941896773],[70.71160427479793,46.68270287313269],[71.72189681691127,58.2013485560921],[72.15782212481716,73.1096918420266],[72.37847537581068,83.82000225651974],[72.49260339274666,99.98510417345652],[73.51623591998258,105.8037561445986],[71.59581215860923,119.76315984878458],[75.29570412927073,130.57294404564777],[84.34279285817686,-3.990269928528842],[81.773132476653,11.383323078600128],[84.80829842961592,23.959036663264648],[83.97732848165289,35.03353236278768],[82.40602485064801,49.31642677886074],[84.21846908159003,58.19166584170282],[83.77542507462618,71.95870522929896],[84.25597745517803,85.45661560368553],[81.82245729946622,98.26708126156656],[80.55548492820603,105.11725797496106],[81.55093853659875,119.61633984087408],[82.77531794388251,132.45489859690855],[95.89291287907605,-3.800322212145859],[95.36899025598557,13.075310135701251],[94.16256304971634,23.28000872691158],[95.49763009087324,37.33809746488182],[92.75789262289047,48.64310426791952],[95.85152219384807,61.31585715082735],[95.9456292425484,71.72294826813929],[95.63214718896909,81.18298839194888],[96.74473219414342,95.62476805533937],[95.45611457917998,108.42470550238612],[94.3152616323146,120.24882920582064],[98.0868165132972,133.4911433809758],[107.34423618771206,0.1855813530382004],[108.70243074760569,12.024927539709719],[109.4264244437838,22.354963561330134],[110.29570512597878,37.85767699056364],[105.1756996422592,46.227811264075534],[107.9148656023238,63.4481595804351],[110.83741079917428,71.00640391649804],[109.32334162480858,83.68031858649957],[107.79821330176964,94.65795670140571],[108.57799452660998,104.95557683037596],[108.8500675004408,124.51318638660824],[110.21515265612982,131.90657299861186],[123.20550352155857,4.05945652834901],[115.49391151667477,13.291465557695274],[120.89261691733527,25.804208771644994],[120.34863047099479,34.48314801199304],[118.67937315792669,46.10309052037224],[115.57486751187922,61.8294880979892],[118.67537593760754,73.75565085506747],[118.2409206570251,84.10168281563726],[118.75363790138691,98.80986958826968],[115.43620406222789,108.66217761590511],[121.38994880662986,122.20654253900045],[121.33184364656746,134.50794207575802],[131.42531309806478,1.210774249469291],[132.04774262352137,12.757637251595515],[132.44416441651452,23.0727189799191],[132.62409042707276,36.3065776013995],[130.0418714626767,48.38499697354318],[131.0301656757128,58.585798230877245],[129.9218490941646,73.34000455453439],[133.55668230868022,83.34032075466783],[130.68866000480043,97.5257360665245],[130.78876068347236,105.50384150306002],[133.69975975767807,119.59513709930279],[196.82880717177608,198.1022529691607]],"section":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"ptr":"eJwtw2FkEGAYBsB7ny+TTDLJJJNMMskkk0wyySSTTDJJkiRJkmSSJEmSJEmSJEmSJEmSJEmSJEmSJEmSJEmS/nQcdKATXehGD3rRh34MYBBDGMYIRjGG9diErdiB3diLAziMYziJMziPS7iKG7iNe3iIJ3iOV3iLD/iMb/iJP0gxsZhcTC2mFzOL2cXcYn6xsFhcLC2WFyuL1cXaYkOxudhW7CzGi33FweJIcbw4VZwtLhSXi2vFzeJOcb94VDwtXhSvi3fFx+JL8b34VfwtJoRJYUqYFmaEWWFOmBcWhEVhSVgWVoRVYU1YFzaGLWF72BX2hP3hUDgaToTT4Vy4GK6E6+FWuBsehMfhWXgZ3oT34VP4Gn6E30Gjo9HZ6Gp0N3oavY2+Rn9joDHYGGoMN0Yao42x//8BZnBDXQ==","idx":"eJxdkosz1GEUhk8X0oWkTRSxKlEUUUo3pFZYrU0ouqJCbZQkoavu9Tc37/ScmTPtzDe/853znp15nvk2mNkOMys0szIz22hmRfbvt5F+EZlNnA30djLfTHYzvWLmedR57O1ink82n7n6JWRKyG+hf8DMdptZAfkS7glyCbLqbTWzPeS2UZeyq9x27p7bS6+GupQ9zQ+SKYNRv3LYD1O7l32hv5N7IU72w1VEXcxcvQo8uJe80FeuMvg4QD+fehfMVfAnqAvY2fKfO7EkzayaXBLWBLylzLbhYg9utuLH3R0kU0PmEA7cibibuBfCWovHHTgoIlsb3lAFWd2PmFkduUp26ui7qwrqejjrcFYCXyXzo2Z2jOM+lGlglqRuJJOAq5pvA70aMsdxkMTHXvqan+B+PLylsuBDzM14cP5D9JrIniTbjI/y4EMeWsysFf5aZhX06kNGbKfYq2R+mlPPTD7a4K6CtY1MNf9RzVyMZ+A+y2lgfgbmJB7acdGIq3Mcd9dOLgWnHJyH+wJcTbiopX8xzJq5t9A7Ap++Hexdgr2FbwdzZ++kFmsXrK3wu7su2D13DNajsF/GQ1t4Q90h10j/Cn1xX8VDCidncZXi2878Kq56cCHOa4H9Ivde3DXDfSHw99Lv4/Sy148Pf0v9+GhhLx34O8ik8dDJbAB+ebnO6WZnACcZ2DNk5WQQ5m7qDKzqZTkpPGj3Brlz5NrpZfElB0M4uAn//VD3MHP2PhiHzWwkvKte+iP4GGaWxsEo876QuUV/gEwnHm7jIQ33WPA1BrMy47DpewcnV/iPDL1xelnmd/HgXjS7x8kyT5GZwUUPPuTqgZk9pR7mPkTmIWcEHzeZ95GdCO9olKwcTOIjze4E8yl6k/D24+ERHrT7mNx16nGyT8jewcUgO+pPB3cZmKfD+7kB+z32B+kpN8ssi6MhfIjzGczuwu9iz+HSnU3QGyEzST3H7nOyo2Tn4J0i94j7fPAzF3zcZvaCnDt7iQPNFzjT7L3CyxiMT+j5O3JP7mERR685M6F3F2fP4H5jZkuw57jngrul4Eyz5eDhLWz6rgR3y8wn6a3ALP5V2KdgX+M/5qlXcaHZO84CO2v4cH539p7cB84CvWnmi3j4GN7JJ7KL1LPMZ+h/hncdF+L/wjeHl2Vm6zj4Ehx+xYG7WKGXI/eNnefwrzKfD6zf2ftB7x21O5rnuwave/oZPMjTLzP7zf4rsh/pLQQHf6g/4Ot38LbIfJb5Etxv4ImO5E5zfy/qK6tajOL2d+cetKe5eMXt7J4Xs1wp7w40F7syYnZn4vR3pqz41XNP4tJRrT1/O+JTVn3V6oldztyXvxvl5OQvNCvtgw==","node":"eJwFwQs01XccAHCt7nLJRd0UqTjmsTWWV/6/3+//+35FrNgN2VE3jyz36nCJSiKPFVeuwtJTS17baj2M6bU7WdEW3fQaLWs9yDmdiLqqlebk7PPpfZsqvuiaiTNeDzKri2qsV8TzKPsv8eawmbhu6l2oXqhnknMx+Hz/WrFtgz0sH5wvNo/9JH69309sffA5ej+R4jb9Dj4l4yA1xGmhas50sFCZ44XbBHVO1bz+iCjuedkMq+zCxL/NdFDdJBH3/HAJ3I4y0S6llNdlGUWxoRF8I2ww5TcD7yudJ5Z99yuMe3MOP1bAda0pTz/shHMm9OKrJwIGMKkYIyuCWGs5FgbZ8MjQEN4eugxCn/Wzj1P7+du4MPaw0chbsyRYVOjDe/vnol9mBi/V5vHmHdf5jV5L9G0p4/W6U6y2J4FPOFAo7SuAc79f4Xz7VQgMfgMuJhIQHC7z7jNhYLFsEhw2/Ak7iktAjE2GnMpeFl3hD+qfTVHm8I6rBEtRtq6W+ySoqdPMerihu8i6rFzwAXPnkzU1ENWsgQWmXjz0aTMbTzrNly1fAW4J1+B2cQMbmaKDa/kDrHzNXvA4dYDOaHXFS2UlxMTDFTNWe4r7ogIh6UEitY+zwZqC89Q4FgoTTYXs6C1z6OtXs7YOBewapxBoPM5FcyVNs0eoeaVhx0Yfgcf5DBqaFYRdfQtotGYRglsTGYhfg9Fvk2jekpeQrmin5eaR2K21Yq+bgrEn20gD1lrj6fIBZlvcCNZL97F/iyr4i0x7Wiu5C1K9JwuykOHu6Z/xpvB2cD9USHv10fDhw1bBed4W3BnxiWAYycWarlhyJGADJvuakh6HBAy5MJ8+WxGOWYn59J2tCl9NbBJK1mRgnksLMWwPwJh7r5lstAM6JZNJlyYNg7u+J1cepYODPIYr/zgJWntvxkKuwSLNUhI/lILPI8tIhXwjTqswkDlT3TH+eSXZdTsW70+spSY3I3H2oUo/rspDo1YlnPFZj8flHdRENw1H1vWRFpsluLOzj+r11pgszGW/2Mag5dlsenBeIrbdcxRKhlLxyaxB2qmuhbkd3mKutgFaRi2px+IorNM1kYufZuKBbzYLS+tT0HbfQiFHkYPuwUlCsjoTG5Kr2Cr/Drjzn5QWOyeiGSSSF8qVuOeOFwl33Ip3Ho8LK0dysCSpV8hyzMWZ4WZ0sCAQtZfdmHOnC6rr5HRnrRxVEsqoazA+zq0SvvDJROFYCK3KDcLkjnpq3KvAMU0dk96IQNnqHjJDGo36AqXf+01bUZLfTpxOBqLnsfc07oQS1391V3ijVOECVwsyy3ILduNVYqVIQ/9HJ0ia9TBkh6tZRbAb7v7LjlgaU3FawFU6WBmJs2TDdJLdeShSi7Tzgyj81vEpmX0zAs9k+pFGXwUO6OPIWU02+ll00/yNzvhRsVx0o57Y7VVMhPWb0cswJvwTuRXvS3eT8pdKXNLmTQ8NxGGQ+TZySzoftSW2dBJxxrCCdLFoaAv8D1SJ2Aw=","composition":"eJxjYCAMVq/SsgNhIpRSpGcUMAwxcKAeAOYiCDQ="}</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const m=JSON.parse($("payload").textContent);
+async function decompress(s,T) {
+ const b=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const r=new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate"));
+ return new T(await new Response(r).arrayBuffer());
+}
+function failure(e){$("status").textContent="查看器加载失败。请用支持 DecompressionStream 的 Edge 或 Chrome 打开完整文件。"+e.message;console.error(e)}
+
+const A=$("map"),c=A.getContext("2d"),rna=m.kind==="rna",q=m.classes.length;
+let node,comp,ptr,idx,sel=0,display=[],xx,yy;
+function val(i,k,mode){
+ if(mode==="node")return node[i*q+k];
+ return rna?comp[i*q+k]:comp[i]
+}
+function color(v){
+ if(!Number.isFinite(v))return "#8a96a0";
+ const u=Math.sqrt(Math.max(0,Math.min(1,v)));
+ return "rgb("+Math.round(34+217*u*u)+","+Math.round(75+145*u)+","+Math.round(112+65*u-100*u*u)+")";
+}
+function render(){
+ const s=+$("section").value,k=+$("feature").value,mode=$("mode").value;
+ c.fillStyle="#09121a";c.fillRect(0,0,960,960);
+ const x=m.xy.map(p=>p[0]),y=m.xy.map(p=>p[1]),sc=844/Math.max(1,Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y));
+ const x0=(Math.min(...x)+Math.max(...x))/2,y0=(Math.min(...y)+Math.max(...y))/2;
+ xx=x.map(a=>480+(a-x0)*sc);yy=y.map(a=>458+(a-y0)*sc);
+ display=[];for(let i=0;i<x.length;i++)if(m.section[i]===s)display.push(i);
+ if(m.section[sel]!==s)sel=display[0];
+ const near=idx.slice(ptr[sel],ptr[sel+1]);
+ for(const i of display){
+  c.fillStyle=color(val(i,k,mode));c.beginPath();c.arc(xx[i],yy[i],Math.max(2,Math.min(14,264/Math.sqrt(display.length))),0,2*Math.PI);c.fill()
+ }
+ if($("edges").checked)for(const j of near)if(m.section[j]===s){
+  c.beginPath();c.moveTo(xx[sel],yy[sel]);c.lineTo(xx[j],yy[j]);c.strokeStyle="#f7cb7a";c.lineWidth=1.5;c.stroke()
+ }
+ c.beginPath();c.arc(xx[sel],yy[sel],17,0,2*Math.PI);c.strokeStyle="#ffffff";c.lineWidth=2.8;c.stroke();
+ for(let i=0;i<=200;i++){c.fillStyle=color(i/200);c.fillRect(84+i,905,1,15)}
+ c.fillStyle="white";c.font="21px Arial";c.fillText("0",53,920);c.fillText("1",300,920);
+ let scale=[.1,.5,1,5,10,25,50,100,250,500,1000,2000].filter(x=>x*sc<220).pop()||.1;
+ c.fillRect(898-scale*sc,913,scale*sc,5);c.textAlign="right";c.fillText(scale+" µm",898,900);c.textAlign="left";
+ function f(v){return Number.isFinite(v)?v.toFixed(5):"不可评"}
+ const desc=["ID  "+m.keys[sel]+"     x "+x[sel].toFixed(2)+"     y "+y[sel].toFixed(2)+" µm",
+ "30 µm 内纳入 "+near.length+" 个邻居"+(near.length===0?"，邻域弃权":"")," "];
+ for(let h=0;h<q;h++)desc.push(m.classes[h]+"   "+f(node[sel*q+h])+(rna?"   /   "+f(comp[sel*q+h]):""));
+ if(!rna)desc.push("B 细胞邻域份额   "+f(comp[sel]));
+ $("detail").textContent=desc.join("\n");
+ $("neighbors").replaceChildren();
+ for(let j of near.slice(0,48)){
+  let b=document.createElement("button");b.textContent=m.keys[j]+(m.section[j]===s?"":" · 层 "+m.section[j]);
+  b.onclick=()=>{sel=j;$("section").value=String(m.section[sel]);render()};$("neighbors").append(b)
+ }
+ $("scope").textContent=(near.length>48?"列出前 48 个邻居。":"")+(rna?"数值从左到右为节点分数与邻域平均分数。图中只画当前切片内的边。":"每个中心至多六个邻居。B 细胞占比和邻接事件采用各自的冻结阈值。")+" 色阶采用平方根显示，右侧保留原刻度。";
+}
+async function start(){
+ const marker=m.synthetic?"模拟输入　·　":"";
+ $("title").textContent=marker+(rna?"RNA 九类分数":"蛋白图模型")+"　/　"+(m.arm==="coupled"?"共享图层":"独立图层");
+ $("description").textContent=m.keys.length+" 个细胞，"+new Set(m.section).size+" 层　·　"+(m.synthetic?"仅测试软件，不能用作研究结果":"输入来自使用者提供的本地文件");
+ [node,comp,ptr,idx]=await Promise.all([decompress(m.node,Float32Array),decompress(m.composition,Float32Array),decompress(m.ptr,Uint32Array),decompress(m.idx,Uint32Array)]);
+ for(const i of [...new Set(m.section)].sort((a,b)=>a-b))$("section").add(new Option(String(i),String(i)));
+ for(let j=0;j<q;j++)$("feature").add(new Option(m.classes[j],String(j)));
+ $("mode").add(new Option("节点分数","node"));$("mode").add(new Option(rna?"邻域组成":"B 细胞邻域份额","comp"));
+ for(const id of ["section","mode","edges","feature"])$(id).onchange=()=>{$("feature").disabled=!rna&&$("mode").value==="comp";render()};
+ A.onclick=e=>{
+  const box=A.getBoundingClientRect(),x=(e.clientX-box.left)/box.width*960,y=(e.clientY-box.top)/box.height*960;
+  let d=Infinity;for(const i of display){let dd=(xx[i]-x)**2+(yy[i]-y)**2;if(dd<d){d=dd;sel=i}}
+  render()
+ };
+ $("first").onclick=()=>{sel=display[0];render()};render();$("status").textContent="";
+}
+start().catch(failure)
+</script></body></html>

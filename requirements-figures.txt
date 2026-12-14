@@ -1,0 +1,4 @@
+-r requirements.txt
+matplotlib>=3.9,<3.11
+pandas>=2.2,<3
+numba>=0.61,<0.66

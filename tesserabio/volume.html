@@ -1,0 +1,231 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>TesseraBio · 本地研究查看器</title>
+<style>
+:root{font:15px/1.58 "Segoe UI","Microsoft YaHei",sans-serif;color:#172d38;background:#f7f8f8;--teal:#00675f}
+*{box-sizing:border-box}body{margin:0 auto;padding:0 3vw 22px;max-width:1480px}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:18px 0 15px;border-bottom:1px solid #b8cdca}
+header b{font:700 24px/1.2 Georgia,serif;color:#07554e} header span,.hint{font-size:13px;color:#536871}
+h1{margin:21px 0 6px;font-size:22px;font-weight:650}h2{font-size:16px;margin:0 0 8px}
+p{margin:4px 0 13px}small{font-size:13px;color:#536871}
+nav{justify-content:flex-start;margin:8px 0 15px;background:#e6f1ef;padding:9px 12px;border-left:3px solid var(--teal);gap:9px 18px}
+label{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+button,select,input{font:inherit;accent-color:#006b62}
+input[type=checkbox]{height:16px;width:16px;margin:0}
+input[type=range]{min-width:80px;max-width:250px;flex:1}
+button,select{background:white;border:1px solid #9cb5b2;border-radius:3px;padding:3px 10px;font-size:14px;color:var(--teal);cursor:pointer}
+button:hover,button:focus{background:#d7edeb}
+main{display:grid;grid-template-columns:1fr 1fr;gap:2.3vw}
+section{min-width:0}.pic{width:100%;aspect-ratio:1;display:block;background:#081018;border-radius:2px;touch-action:none}
+#slice,#map{cursor:crosshair}#mesh{cursor:grab}#mesh:active{cursor:grabbing}
+.info{padding:9px 0;font:14px/1.55 ui-monospace,Consolas,"Microsoft YaHei",monospace;min-height:36px;white-space:pre-line}
+footer{margin-top:18px;border-top:1px solid #c6d5d4;padding:12px 0;font-size:13px;color:#536871}
+#status{color:#a44426} #status:empty{display:none}
+@media(min-width:1100px){main{max-width:min(130vh,1230px);margin:0 auto}}
+@media(max-width:740px){main{grid-template-columns:1fr}body{padding:0 4.5vw}h1{font-size:19px}nav{gap:8px 11px}}
+</style></head>
+<body><header><b>TesseraBio</b><span>本地查看器　/　0.6.0　·　科研用途</span></header>
+<p id="status" role="status">正在读取本地数据…</p>
+<h1 id="title"></h1>
+<p class="hint" id="summary"></p>
+<nav aria-label="切面与通道">
+<label>层号 z <button id="back" type="button" aria-label="上一层">−</button><input id="z" type="range" min="0" step="1" value="0"><button id="next" type="button" aria-label="下一层">+</button><output id="zn"></output></label>
+<span id="layers" class="line"></span>
+<label><input type="checkbox" id="outline" checked>候选边界</label>
+<label><input type="checkbox" id="isolate">只标所选</label>
+<button id="reset">回到初始视图</button>
+</nav>
+<main>
+<section><div class="line"><h2>实测切面与候选轮廓</h2><small>移动查原值，单击选对象</small></div>
+<canvas id="slice" width="850" height="850" class="pic" aria-label="荧光原图和候选轮廓"></canvas>
+<div id="raw" class="info"></div><div class="hint" id="legend"></div></section>
+<section><div class="line"><h2>三维候选表面</h2><small>拖动旋转，滚轮缩放</small></div>
+<canvas id="mesh" width="850" height="850" class="pic" aria-label="物理坐标中的表面网格"></canvas>
+<div class="line" style="margin-top:9px"><label>对象 <select id="object"></select></label><label>着色 <select id="color"><option value="-1">候选编号</option></select></label></div>
+<div id="detail" class="info" aria-live="polite"></div>
+</section>
+</main><footer id="note"></footer>
+<script type="application/json" id="payload">__TESSERA_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const m=JSON.parse($("payload").textContent);
+async function decompress(s,T) {
+ const b=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const r=new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate"));
+ return new T(await new Response(r).arrayBuffer());
+}
+function failure(e){$("status").textContent="查看器加载失败。请用支持 DecompressionStream 的 Edge 或 Chrome 打开完整文件。"+e.message;console.error(e)}
+
+const [nz,nc,ny,nx]=m.shape, n=ny*nx, sp=m.sp;
+const c=$("slice"), ctx=c.getContext("2d"), slab=document.createElement("canvas");
+slab.width=nx;slab.height=ny;
+const flat=slab.getContext("2d"), im=flat.createImageData(nx,ny);
+const scene=$("mesh"),draw=scene.getContext("2d");
+const tints=nc===2?[[49,232,232],[254,89,160]]:[[235,240,245]];
+const pal=[[91,209,208],[249,180,101],[171,188,251],[231,120,166],[111,222,169],[192,148,235],[121,189,243],[237,128,109]];
+let img,lab,models=[],sel=0,ax=-.32,ay=.32,zoom=1,unit=1,focus=[0,0,0],queued=false;
+const initialZ=nc===2?33:Math.floor(nz/2), selectedById=new Map(m.rows.map(d=>[d.instance,d]));
+let active=m.channels.map(()=>true);
+function read(x,y){
+ const z=+$("z").value,k=y*nx+x;
+ if(x<0||y<0||x>=nx||y>=ny)return;
+ const values=m.channels.map((s,i)=>s+" "+img[(z*nc+i)*n+k]);
+ $("raw").textContent="z "+z+"   y "+y+"   x "+x+"    |    "+values.join("   ·   ")+"    |    编号 "+(lab[z*n+k]||"—");
+}
+function locate(e){
+ const r=c.getBoundingClientRect();
+ return [Math.floor((e.clientX-r.left)/r.width*nx),Math.floor((e.clientY-r.top)/r.height*ny)]
+}
+function slice(){
+ const z=+$("z").value, b=z*n,edge=$("outline").checked,only=$("isolate").checked;
+ $("zn").textContent=z+" / "+(nz-1);
+ for(let y=0,k=0;y<ny;y++)for(let x=0;x<nx;x++,k++){
+  let a=0,g=0,u=0;
+  for(let i=0;i<nc;i++)if(active[i]){
+   const [l,h]=m.window[i],v=Math.max(0,Math.min(1,(img[(z*nc+i)*n+k]-l)/(h-l)));
+   a+=v*tints[i][0];g+=v*tints[i][1];u+=v*tints[i][2];
+  }
+  const id=lab[b+k],v=b+k;
+  if(edge&&id>0&&(!only||sel===id)&&(!x||!y||x===nx-1||y===ny-1||lab[v-1]!==id||lab[v+1]!==id||lab[v-nx]!==id||lab[v+nx]!==id)){
+   [a,g,u]=id===sel?[255,201,54]:[88,200,252];
+  }
+  const j=4*k;im.data[j]=a;im.data[j+1]=g;im.data[j+2]=u;im.data[j+3]=255;
+ }
+ flat.putImageData(im,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(slab,0,0,c.width,c.height);
+ const um=nx*sp[2]>=45?10:5, w=um/(nx*sp[2])*c.width;
+ ctx.fillStyle="#000a";ctx.fillRect(c.width-w-46,c.height-75,w+36,62);
+ ctx.textAlign="right";ctx.font="23px Arial";ctx.fillStyle="#fff";ctx.fillText(um+" µm",c.width-26,c.height-41);ctx.fillRect(c.width-w-26,c.height-31,w,5);
+ read(Math.floor(nx*.5),Math.floor(ny*.5))
+}
+function setZ(z){$("z").value=Math.max(0,Math.min(nz-1,z));slice()}
+function changeObject(id,move){
+ sel=id;$("object").value=String(id);
+ const row=selectedById.get(id),active=sel?models.filter(q=>q.id===sel):models;
+ if(!row)$("detail").textContent="显示 "+models.length+" 个未触边候选。对象颜色仅用于区分编号。";
+ else $("detail").textContent="编号 "+id+"   ·   "+row.voxels.toLocaleString()+" 体素   ·   "+row.volume_um3.toFixed(2)+" µm³"+(row.touches_edge?"   ·   触边，仅计可见部分":"");
+ let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(const q of active)for(let k=0;k<q.v.length;k+=3)for(let j=0;j<3;j++){
+  lo[j]=Math.min(lo[j],q.v[k+j]);hi[j]=Math.max(hi[j],q.v[k+j])
+ }
+ if(active.length){
+  focus=lo.map((v,j)=>(v+hi[j])/2);
+  unit=640/Math.max(...lo.map((v,j)=>hi[j]-v));
+  if(move&&sel)setZ(Math.round(focus[2]/sp[0]))
+ }
+ zoom=1;slice();request();
+}
+function request(){
+ if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;render()})}
+}
+const frame=draw.createImageData(850,850),depth=new Float32Array(850*850),owners=new Uint32Array(850*850);
+function normals(q){
+ const v=q.v,t=q.f,r=new Float32Array(v.length),ctr=[0,0,0];
+ for(let i=0;i<v.length;i++)ctr[i%3]+=v[i]/(v.length/3);
+ for(let i=0;i<t.length;i+=3){
+  const a=t[i]*3,b=t[i+1]*3,c=t[i+2]*3;
+  const bx=v[b]-v[a],by=v[b+1]-v[a+1],bz=v[b+2]-v[a+2],cx=v[c]-v[a],cy=v[c+1]-v[a+1],cz=v[c+2]-v[a+2];
+  const x=by*cz-bz*cy,y=bz*cx-bx*cz,z=bx*cy-by*cx;
+  for(const j of [a,b,c]){r[j]+=x;r[j+1]+=y;r[j+2]+=z}
+ }
+ let sign=0;
+ for(let i=0;i<v.length;i++)sign+=(v[i]-ctr[i%3])*r[i];
+ for(let i=0;i<v.length;i+=3){
+  let d=(sign<0?-1:1)/(Math.hypot(r[i],r[i+1],r[i+2])||1);
+  r[i]*=d;r[i+1]*=d;r[i+2]*=d;
+ }
+ return r;
+}
+function render(){
+ const px=frame.data,k=+$("color").value,rx=Math.cos(ax),sx=Math.sin(ax),ry=Math.cos(ay),sy=Math.sin(ay),sc=unit*zoom;
+ for(let p=0;p<px.length;p+=4){px[p]=7;px[p+1]=15;px[p+2]=22;px[p+3]=255}
+ depth.fill(-Infinity);owners.fill(0);let shown=0;
+ for(const q of models){
+  if(sel&&q.id!==sel)continue;
+  shown++;
+  const v=q.v,f=q.f,base=pal[(q.id*7)%pal.length],pv=q.pv,c=q.col,no=q.no;
+  for(let i=0;i<v.length;i+=3){
+   const x=v[i]-focus[0],y=v[i+1]-focus[1],z=v[i+2]-focus[2], z1=sy*x+ry*z;
+   pv[i]=425+sc*(ry*x-sy*z);pv[i+1]=425+sc*(rx*y-sx*z1);pv[i+2]=sx*y+rx*z1;
+   const nx=ry*no[i]-sy*no[i+2],nz1=sy*no[i]+ry*no[i+2],ny=rx*no[i+1]-sx*nz1,nz=sx*no[i+1]+rx*nz1;
+   const lit=.45+.55*Math.max(0,-.38*nx-.47*ny+.797*nz);
+   if(k<0){c[i]=base[0]*lit;c[i+1]=base[1]*lit;c[i+2]=base[2]*lit}
+   else{
+    const [l,h]=m.window[k],t=Math.max(0,Math.min(1,(q.c[i/3*nc+k]-l)/(h-l)));
+    for(let j=0;j<3;j++)c[i+j]=(18+t*tints[k][j])*lit
+   }
+  }
+  for(let i=0;i<f.length;i+=3){
+   const a=f[i]*3,b=f[i+1]*3,d=f[i+2]*3,x=pv[a],y=pv[a+1],z=pv[a+2],u=pv[b]-x,vv=pv[b+1]-y,r=pv[d]-x,t=pv[d+1]-y,det=u*t-vv*r;
+   if(Math.abs(det)<1e-7)continue;
+   const x0=Math.max(0,Math.ceil(x+Math.min(0,u,r))),x1=Math.min(849,Math.floor(x+Math.max(0,u,r)));
+   const y0=Math.max(0,Math.ceil(y+Math.min(0,vv,t))),y1=Math.min(849,Math.floor(y+Math.max(0,vv,t)));
+   for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++){
+    const h=((xx-x)*t-(yy-y)*r)/det,j=((yy-y)*u-(xx-x)*vv)/det,s=1-h-j;
+    if(Math.min(h,j,s)<-0.00001)continue;
+    const zz=z*s+pv[b+2]*h+pv[d+2]*j,id=yy*850+xx;
+    if(zz<=depth[id])continue;
+    depth[id]=zz;owners[id]=q.id;
+    for(let l=0;l<3;l++)px[4*id+l]=c[a+l]*s+c[b+l]*h+c[d+l]*j;
+   }
+  }
+ }
+ draw.putImageData(frame,0,0);draw.fillStyle="#f4f8ff";draw.font='24px "Microsoft YaHei", sans-serif';
+ if(!shown){
+  const row=selectedById.get(sel);
+  draw.fillText(row&&row.touches_edge?"触及裁块边界，未生成闭合表面":"该对象没有可显示的表面",48,402);
+  draw.fillText("请查看左侧实测切面",48,444);
+ }else{
+  draw.fillText("正交投影    "+(k<0?"候选编号":m.channels[k]+" · 表面采样"),31,47);
+  const n=[.05,.1,.25,.5,1,2,5,10,20,50,100,200].filter(v=>v*sc<220).pop()||.02;
+  draw.fillRect(816-n*sc,806,n*sc,5);draw.textAlign="right";draw.fillText(n+" µm",816,790);draw.textAlign="left";
+ }
+}
+async function start(){
+ $("title").textContent=m.title;$("note").textContent=m.note;
+ $("z").max=nz-1;$("z").value=Math.min(nz-1,initialZ);
+ $("summary").textContent=nz+" × "+ny+" × "+nx+" 体素　·　Z / Y / X 间距 "+sp.join(" / ")+" µm　·　"+m.rows.length+" 个候选，"+m.rows.filter(x=>x.touches_edge).length+" 个触边";
+ [img,lab]=await Promise.all([decompress(m.image,Uint16Array),decompress(m.labels,Uint32Array)]);
+ for(let i=0;i<nc;i++){
+  const el=document.createElement("label"),b=document.createElement("input");b.type="checkbox";b.checked=true;b.id="ch"+i;
+  b.onchange=()=>{active[i]=b.checked;slice()};el.append(b,document.createTextNode(m.channels[i]));$("layers").append(el);
+  $("color").add(new Option(m.channels[i]+" 原值",String(i)))
+ }
+ $("legend").textContent="坐标从 0 开始。蓝线为分割结果，黄线为所选候选。显示窗："+m.channels.map((s,i)=>s+" "+m.window[i].map(x=>x.toFixed(0)).join("–")).join("，")+"。";
+ $("object").add(new Option("未触边对象","0"));
+ for(let r of m.rows)$("object").add(new Option(r.instance+(r.touches_edge?" · 触边":""),String(r.instance)));
+ for(let a of m.meshes){
+  let [v,f,c]=await Promise.all([decompress(a.v,Float32Array),decompress(a.f,Uint32Array),decompress(a.c,Float32Array)]);
+  let q={id:a.id,v,f,c,pv:new Float32Array(v.length),col:new Float32Array(v.length)};
+  q.no=normals(q);models.push(q)
+ }
+ $("next").onclick=()=>setZ(+$("z").value+1);$("back").onclick=()=>setZ(+$("z").value-1);
+ $("z").oninput=slice;$("outline").onchange=slice;$("isolate").onchange=slice;
+ $("color").onchange=request;$("object").onchange=()=>changeObject(+$("object").value,true);
+ c.onpointermove=e=>read(...locate(e));c.onclick=e=>{
+  let [x,y]=locate(e),n0=lab[(+$("z").value*ny+y)*nx+x];
+  changeObject(n0||0,false);read(x,y)
+ };
+ let pos=null;
+ scene.onpointerdown=e=>{scene.setPointerCapture(e.pointerId);pos=[e.clientX,e.clientY,0]};
+ scene.onpointermove=e=>{if(pos){const dx=e.clientX-pos[0],dy=e.clientY-pos[1];ay+=dx*.01;ax+=dy*.01;pos=[e.clientX,e.clientY,pos[2]+Math.abs(dx)+Math.abs(dy)];request()}};
+ scene.onpointerup=e=>{
+  if(pos&&pos[2]<4){
+   let q=scene.getBoundingClientRect(),p=Math.floor((e.clientY-q.top)*850/q.height)*850+Math.floor((e.clientX-q.left)*850/q.width);
+   if(owners[p])changeObject(owners[p],true)
+  }
+  pos=null
+ };
+ scene.onpointercancel=()=>pos=null;
+ scene.onwheel=e=>{e.preventDefault();zoom=Math.min(4,Math.max(.35,zoom*Math.exp(-e.deltaY*.0015)));request()};
+ function reset(){
+  ax=-.32;ay=.32;zoom=1;$("outline").checked=true;$("isolate").checked=false;$("color").value="-1";
+  for(let i=0;i<nc;i++){active[i]=true;$("ch"+i).checked=true}
+  setZ(initialZ);changeObject(0,false)
+ }
+ $("reset").onclick=reset;reset();$("status").textContent="";
+}
+start().catch(failure)
+</script></body></html>

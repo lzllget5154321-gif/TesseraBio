@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tesserabio"
+version = "0.6.0"
+description = "Local research inference for spatial neighbourhoods, optical sections and calibrated cell surfaces"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26,<3",
+  "scipy>=1.12,<2",
+  "scikit-image>=0.23,<0.27",
+  "onnxruntime>=1.20,<2"
+]
+
+[project.scripts]
+tesserabio = "tesserabio.__main__:main"
+
+[tool.setuptools]
+packages = ["tesserabio"]
+
+[tool.setuptools.package-data]
+tesserabio = ["schema.json", "*.html", "assets/*.npz", "weights/*.npz", "weights/*.onnx"]
