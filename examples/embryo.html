@@ -38,7 +38,7 @@ footer{margin-top:18px;border-top:1px solid #c6d5d4;padding:12px 0;font-size:13p
 <button id="reset">回到初始视图</button>
 </nav>
 <main>
-<section><div class="line"><h2>实测切面与候选轮廓</h2><small>移动查原值，单击选对象</small></div>
+<section><div class="line"><h2>实测切面与候选轮廓</h2><small>移动预览，单击选点，移出后回到选点</small></div>
 <canvas id="slice" width="850" height="850" class="pic" aria-label="荧光原图和候选轮廓"></canvas>
 <div id="raw" class="info"></div><div class="hint" id="legend"></div></section>
 <section><div class="line"><h2>三维候选表面</h2><small>拖动旋转，滚轮缩放</small></div>
@@ -69,6 +69,11 @@ const pal=[[91,209,208],[249,180,101],[171,188,251],[231,120,166],[111,222,169],
 let img,lab,models=[],sel=0,ax=-.32,ay=.32,zoom=1,unit=1,focus=[0,0,0],queued=false;
 const initialZ=nc===2?33:Math.floor(nz/2), selectedById=new Map(m.rows.map(d=>[d.instance,d]));
 let active=m.channels.map(()=>true);
+let picked=null;
+function readSelection(){
+ const [x,y]=picked || [Math.floor(nx/2),Math.floor(ny/2)];
+ read(x,y)
+}
 function read(x,y){
  const z=+$("z").value,k=y*nx+x;
  if(x<0||y<0||x>=nx||y>=ny)return;
@@ -98,10 +103,17 @@ function slice(){
  const um=nx*sp[2]>=45?10:5, w=um/(nx*sp[2])*c.width;
  ctx.fillStyle="#000a";ctx.fillRect(c.width-w-46,c.height-75,w+36,62);
  ctx.textAlign="right";ctx.font="23px Arial";ctx.fillStyle="#fff";ctx.fillText(um+" µm",c.width-26,c.height-41);ctx.fillRect(c.width-w-26,c.height-31,w,5);
- read(Math.floor(nx*.5),Math.floor(ny*.5))
+ if(picked){
+  const [x,y]=picked,px=(x+.5)*c.width/nx,py=(y+.5)*c.height/ny;
+  ctx.save();ctx.beginPath();ctx.arc(px,py,10,0,Math.PI*2);
+  ctx.lineWidth=4;ctx.strokeStyle="#000b";ctx.stroke();
+  ctx.lineWidth=2;ctx.strokeStyle="#fff";ctx.stroke();ctx.restore()
+ }
+ readSelection()
 }
 function setZ(z){$("z").value=Math.max(0,Math.min(nz-1,z));slice()}
 function changeObject(id,move){
+ if(move)picked=null;
  sel=id;$("object").value=String(id);
  const row=selectedById.get(id),active=sel?models.filter(q=>q.id===sel):models;
  if(!row)$("detail").textContent="显示 "+models.length+" 个未触边候选。对象颜色仅用于区分编号。";
@@ -204,9 +216,10 @@ async function start(){
  $("next").onclick=()=>setZ(+$("z").value+1);$("back").onclick=()=>setZ(+$("z").value-1);
  $("z").oninput=slice;$("outline").onchange=slice;$("isolate").onchange=slice;
  $("color").onchange=request;$("object").onchange=()=>changeObject(+$("object").value,true);
- c.onpointermove=e=>read(...locate(e));c.onclick=e=>{
+ c.onpointermove=e=>read(...locate(e));c.onpointerleave=readSelection;c.onclick=e=>{
   let [x,y]=locate(e),n0=lab[(+$("z").value*ny+y)*nx+x];
-  changeObject(n0||0,false);read(x,y)
+  if(x<0||x>=nx||y<0||y>=ny)return;
+  picked=[x,y];changeObject(n0||0,false)
  };
  let pos=null;
  scene.onpointerdown=e=>{scene.setPointerCapture(e.pointerId);pos=[e.clientX,e.clientY,0]};
@@ -223,7 +236,7 @@ async function start(){
  function reset(){
   ax=-.32;ay=.32;zoom=1;$("outline").checked=true;$("isolate").checked=false;$("color").value="-1";
   for(let i=0;i<nc;i++){active[i]=true;$("ch"+i).checked=true}
-  setZ(initialZ);changeObject(0,false)
+  picked=null;setZ(initialZ);changeObject(0,false)
  }
  $("reset").onclick=reset;reset();$("status").textContent="";
 }
