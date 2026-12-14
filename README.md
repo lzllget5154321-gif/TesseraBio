@@ -1,65 +1,61 @@
 # TesseraBio
 
-**肿瘤细胞邻域识别与三维组织重建** · 医学人工智能课程研究 · 本地推理版 0.6.0
+**面向空间组学与三维显微成像的本地科研模型和分析工具**
 
-从一张切片上选中一个肿瘤细胞，它周围有哪些细胞？换到相邻切面，还能追踪哪些结构？这里分别用细胞坐标与分子读数估计邻域组成，用连续成像重建可回查的三维表面。
+TesseraBio 将细胞坐标、分子读数和显微图像转成可查询的细胞邻域、组织分区与三维表面。研究者可以从一个细胞出发，检查其周围的细胞组成，也可以沿连续光学切面追踪结构，在三维表面切换标记，并回到原始体素核对读数。
 
-[查看 27 张图及图注](figures/README.md)　·　[下载高清图集 PDF](https://raw.githubusercontent.com/lzllget5154321-gif/TesseraBio/v0.6.0/figures/TesseraBio.pdf)　·　[下载本版 ZIP](https://github.com/lzllget5154321-gif/TesseraBio/archive/refs/tags/v0.6.0.zip)　·　[重新生成 17 张图](docs/verify.md)　·　[模型与验证](docs/model.md)　·　[数据出处](NOTICE.md)
+这里是 TesseraBio 的正式公开发布仓库，持续维护推理代码、权重、配套工具、版本记录和使用文档。当前公开版 **v0.6.0** 处于研发阶段，可在本地 CPU 上运行。不同输入有相应的模型和标定要求。
 
-![细胞膜、细胞核实测荧光及同一体积的核候选表面](figures/F27.png)
+[下载当前版本](https://github.com/lzllget5154321-gif/TesseraBio/releases/latest)　·　[安装与首次运行](docs/quickstart.md)　·　[接入自己的样本](docs/data.md)　·　[模型与适用范围](docs/model.md)　·　[更新记录](CHANGELOG.md)
 
-*同一双通道体积的光学切面与三维核表面。膜信号和核信号来自独立通道。图中网格表示分割得到的核候选。原始观测来自 Allen Institute for Cell Science，图版由本项目绘制。*
+![TesseraBio 本地查看器，左侧为实测双通道图像，右侧为同一视野的三维核表面](docs/cells3d.png)
 
-## 三分钟复查一个结果
+## 选择入口
 
-1. 下载上方 ZIP 并完整解压。用 Chrome、Edge 或 Firefox 打开 `examples/cells3d.html`。请在本地打开，GitHub 的文件预览只显示源码。
-2. 找到 **6 号核**，将层号调到 **33**。在左图移动指针，读出 **x = 112、y = 73** 处的值。该体素属于 6 号核，膜通道为 **1,361**，核通道为 **7,635**。层号与坐标都从 0 开始。
-3. 在三维视图拖动旋转，切换通道。对照 [F01](figures/F01.png) 的 P 点和 [F02](figures/F02.png) 的表面着色。再打开 `examples/embryo.html`，观察真实小鼠胚胎膜荧光与模型分区。
-
-![离线双通道查看器实际运行界面](docs/cells3d.png)
-
-| 离线入口 | 输入 | 可复查内容 |
+| 你手上的数据 | 运行入口 | 得到的结果 |
 |---|---|---|
-| [cells3d.html](examples/cells3d.html) | 实测双通道荧光 | 22 个核候选，11 个未触边。核分割用 Otsu 与分水岭 |
-| [embryo.html](examples/embryo.html) | 实测小鼠胚胎光片显微裁块 | 五个局部三维网络输出膜界面，经分水岭得到 96 个分区，21 个未触边 |
-| [rna.html](examples/rna.html) | 合成坐标及 381 基因计数 | 实际运行图模型，查看节点分数、邻域组成和无邻居状态 |
-| [protein.html](examples/protein.html) | 合成坐标及 12 通道强度 | 实际运行图模型，查看肿瘤与 B 细胞分数、有向邻接和邻居列表 |
+| 单个视野的细胞坐标和 4 项或 12 项蛋白强度 | `protein` | 肿瘤与 B 细胞分数、邻居列表、有向邻接和局部组成 |
+| 已配准的空间转录组成像切片，按固定面板提供 381 个基因计数 | `rna` | 九类节点分数、切片内图推理和物理半径内的三维邻域汇总 |
+| 已标定的膜、核双通道荧光体积 | `cells3d` | 核候选、体积、触边状态、三角网格和表面双通道读值 |
+| 符合当前小鼠胚胎协议的膜荧光体积 | `embryo` | 三维网络的界面分数、细胞分区、未触边对象表面 |
 
-这四个页面保留了推理时的交互结果，可断网查看。后两个样例用于检查接口。真实切片的结果见 [F04](figures/F04.png)、[F08](figures/F08.png) 与 [F13](figures/F13.png)。
+图模型使用共享图层和两个任务头，同时提供参数量相同的独立图层对照。胚胎膜分区由一组局部三维网络完成，双通道核示例使用经典分割。四个入口都生成可以离线打开的交互结果、数值文件和校验清单。输入之间的空间对应关系需要有实测依据。
 
-## 在本机重新推理
+## 体验三维查看器
 
-解压后在项目根目录打开终端。使用 Python 3.11 或以上版本。以下为 Windows PowerShell 命令，首次安装依赖需要联网。
+下载 [离线演示包](https://github.com/lzllget5154321-gif/TesseraBio/releases/download/v0.6.0/TesseraBio-offline.zip)，解压后用浏览器打开任一页面。查看现有结果无需安装 Python。
+
+- **cells3d.html**　选中 6 号核，拖动表面并切换通道。在第 33 层的 x = 112、y = 73 处，膜信号为 1,361，核信号为 7,635。层号与坐标从 0 开始。
+- **embryo.html**　沿深度查看实测膜荧光、分区边界与三维表面。这个裁块共有 96 个分区，其中 21 个未触边。
+- **protein.html 和 rna.html**　点选一个细胞，检查邻居、类别分数和局部组成。这两个演示使用合成输入及实际发布的权重。
+
+![小鼠胚胎的实测膜荧光和局部三维网络分区](docs/embryo.png)
+
+## 运行模型
+
+安装 Python 3.11 或以上版本，下载 [v0.6.0 源码与权重](https://github.com/lzllget5154321-gif/TesseraBio/archive/refs/tags/v0.6.0.zip)，解压后进入含有 `requirements.txt` 的目录。以下示例使用 Windows PowerShell。
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m tesserabio check
 .\.venv\Scripts\python.exe -m tesserabio demo cells3d --out runs/cells
-.\.venv\Scripts\python.exe -m tesserabio demo embryo --out runs/embryo
-.\.venv\Scripts\python.exe -m tesserabio demo rna --out runs/rna
-.\.venv\Scripts\python.exe -m tesserabio demo protein --out runs/protein
 ```
 
-每次运行新建一个目录。打开其中的 `view.html` 查看结果，`manifest.json` 记录版本和输出校验值。再次运行请选新目录。Linux 或 macOS 将解释器路径换成 `.venv/bin/python`。
+用浏览器打开 `runs/cells/view.html`。切换任务时，将 `cells3d` 换成 `embryo`、`rna` 或 `protein`，并指定新的输出目录。已有结果不会被覆盖。其他系统和 wheel 安装方法见[快速入门](docs/quickstart.md)。
 
-[自有 CSV 与体积输入](docs/data.md) · [训练设计、证据边界与模型文件](docs/model.md) · [复算与测试](docs/verify.md)
+## 数据与验证
 
-## 研究中观察到了什么
+- [输入格式和导出字段](docs/data.md)　核对通道顺序、坐标、间距、面板和体积上限。
+- [模型卡与验证范围](docs/model.md)　区分同一组织的空间留出、按患者验证、跨平台迁移和软件回放。
+- [运行环境](docs/environment.md)与[复算说明](docs/verify.md)　检查权重、数值和导出结果。
+- [研究图集](figures/README.md)与[结果表](results)　查看不同版本在真实标本上的表现，含失败案例和定量比较。
+- [数据来源与署名](NOTICE.md)　查看样例、训练来源、图版及使用条件。
 
-| 问题 | 结果 | 复算材料 |
-|---|---|---|
-| 加入邻居有没有帮助？ | 同一息肉 809,066 个细胞，三个整块留出中，真实同层邻居的组成误差均低于打乱邻居。加入跨层边后，三块的集成误差均略有增加。 | [F15](figures/F15.png) · [F16](figures/F16.png) · [逐种子数据](results/F15_data.csv) |
-| 肿瘤细胞周围 B 细胞占比能否预测？ | 伯尔尼 35 位开发患者，另一项 56 项蛋白面板实验中，30 µm 下平均绝对误差为 0.0180，对照为 0.0281。精确找对某一对细胞更难。 | [F18](figures/F18.png) · [F22](figures/F22.png) · [数据](results/F18_data.csv) |
-| 换到其他平台后表现如何？ | 17 位封存患者的病理配对差可以计算。跨平台强度映射缺少标定，模型对 17 人均弃权。另一批结直肠癌 CosMx 数据中，联合模型只命中 24,786 个参考事件中的 2 个。 | [F19](figures/F19.png) · [F23](figures/F23.png) · [事件表](results/F23_data.csv) |
-| 三维表面有多准？ | 另一组人源培养细胞的 19 个留出视野共 301 个完整核，经典方法命中 154 个。可算表面距离的 146 个核中，平均对称表面距离的中位数为 0.57 µm。 | [F24](figures/F24.png) · [分母与误差](results/F24_data.csv) |
+本版本用于研究。跨平台强度标定、精确的肿瘤与 B 细胞配对、全组织逐细胞超微结构还原仍有验证缺口。17 位独立患者的早期验证中，冻结模型在该平台全部弃权。详见[证据与限制](docs/model.md)。
 
-![全量 RNA 的四种图输入与整块留出结果](figures/F15.png)
+## 项目演进
 
-## 仓库内容
+长期方向是让研究者在同一工作环境里处理组织、细胞、细胞表面及细胞外结构，在有对应依据的位置联合查看不同模态的实测值与模型预测。已发布的入口与开发中的能力见[产品路线](docs/roadmap.md)。问题反馈请附版本、操作系统、输入形状和最小可复现示例，避免上传患者资料。
 
-- [tesserabio](tesserabio) 包含 Joint13 双任务图模型、同预算对照、三维膜网络、核分割和自包含查看器。权重已随代码提供。
-- [figures](figures/README.md) 收录 14 张实测与建模图、13 张数据图。[results](results) 提供用于绘图的汇总表。
-- [tests](tests) 和 [tools](tools) 用于验证权重、回查实测值和复算表中结果。
-
-公开版提供可运行的推理及查看流程。完整工作站的训练环境、受控材料、逐患者原表和人工回执留在本地。图集同时记录不同研究阶段的对照实验，各图采用的模型、样本和分母见图注。本项目用于科研与教学，尚无临床诊断性能结论。
+[版本归档](https://github.com/lzllget5154321-gif/TesseraBio/releases)　·　[报告问题](https://github.com/lzllget5154321-gif/TesseraBio/issues)
